@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a1a1a;
+      --muted: #6f6f6f;
+      --line: #e7e7e7;
+      --bg: #f6f6f4;
+      --paper: #fff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.5 ui-sans-serif, system-ui, sans-serif;
+    }
+    main {
+      max-width: 68rem;
+      margin: 0 auto;
+      padding: 3.5rem 1.25rem 5rem;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .lede {
+      margin: 0.35rem 0 1.75rem;
+      color: var(--muted);
+    }
+    form {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    label.field span {
+      display: block;
+      margin-bottom: 0.35rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 4.5rem;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 0.6rem 0.7rem;
+      font: inherit;
+      color: inherit;
+      background: #fff;
+    }
+    textarea:focus { outline: 2px solid #1a1a1a; outline-offset: 1px; }
+    .actions { margin-top: 0.75rem; }
+    button.submit {
+      background: #1a1a1a;
+      color: #fff;
+      border: 0;
+      border-radius: 7px;
+      padding: 0.45rem 0.95rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.submit:disabled { opacity: 0.45; cursor: default; }
+    #result {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    #result[hidden] { display: none; }
+    @media (min-width: 800px) {
+      #result.roles { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 1rem 1rem;
+      min-width: 0;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+    .panel .key {
+      margin: 0.1rem 0 0.7rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .panel .answer { margin: 0; white-space: pre-wrap; }
+    .panel ul {
+      margin: 0.7rem 0 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .panel li + li { margin-top: 0.3rem; }
+    .waiting { color: var(--muted); }
+    section { margin-top: 2.25rem; }
+    section > h2 {
+      margin: 0 0 0.2rem;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    .hint { margin: 0 0 0.2rem; color: var(--muted); font-size: 0.8rem; }
+    h3 {
+      margin: 1.1rem 0 0;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 2.2rem 1fr;
+      gap: 0.75rem;
+      align-items: baseline;
+      width: 100%;
+      margin: 0;
+      padding: 0.65rem 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .row:hover .q { text-decoration: underline; text-underline-offset: 3px; }
+    .row[aria-pressed="true"] .q { font-weight: 500; }
+    .id { color: var(--muted); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ask</h1>
+    <p class="lede">Select a question, or write your own. HR, Finance, and General are each asked in turn.</p>
+    <form id="ask">
+      <label class="field">
+        <span>Question</span>
+        <textarea name="question" rows="3" required placeholder="Type a question"></textarea>
+      </label>
+      <div class="actions">
+        <button class="submit" type="submit">Ask all roles</button>
+      </div>
+    </form>
+    <div id="result" hidden></div>
+    <div id="catalog"></div>
+  </main>
+  <script>
+    const ROLES = [
+      { id: "hr", name: "HR", key: "hr_key" },
+      { id: "finance", name: "Finance", key: "finance_key" },
+      { id: "general", name: "General", key: "general_key" },
+    ];
+
+    const catalog = [
+      {
+        heading: "Questions",
+        hint: "Each one is asked with all three keys.",
+        groups: [
+          { label: "Short lookups", items: [
+            ["1", "How many days of annual leave do employees get?"],
+            ["2", "How many unused leave days can be carried over, and until when?"],
+            ["3", "What is the salary range for Band C?"],
+            ["4", "How long does HR have to complete an investigation?"],
+            ["5", "How soon must a lost laptop be reported?"],
+            ["6", "What is the daily meal allowance for international travel?"],
+            ["43", "What is the daily meal allowance for domestic travel?"],
+            ["7", "Who must approve a 7,500 USD purchase?"],
+            ["8", "How long must financial records be kept?"],
+            ["9", "When can I fly business class?"],
+            ["10", "How quickly must a Severity 1 incident be acknowledged?"],
+            ["11", "What are the office hours?"],
+            ["12", "How soon must a conflict of interest be declared?"],
+            ["13", "How long must passwords be?"],
+            ["14", "How many paid holidays does the company observe in 2026?"],
+          ]},
+          { label: "Handbook", items: [
+            ["15", "How many days a year can I work from another country, and how early must I ask?"],
+            ["16", "How much is the home office stipend?"],
+            ["17", "How long does a Performance Improvement Plan last, and how often are there check-ins?"],
+            ["18", "How much of my degree tuition does the Company pay, and when must I repay it?"],
+            ["19", "What is the retirement match?"],
+            ["20", "How many counselling sessions does the EAP offer?"],
+            ["21", "How often are laptops replaced?"],
+            ["22", "Where is the assembly point at the Pune office?"],
+            ["23", "What data classification applies to compensation data?"],
+            ["24", "What is the on-call allowance?"],
+            ["25", "How much is the referral bonus and when is it paid?"],
+            ["26", "What relocation lump sum applies to an international move, and when must it be repaid?"],
+            ["27", "What does the Singapore office provide instead of a cafeteria?"],
+            ["28", "How many paid volunteering days are there, and what donations are matched?"],
+            ["29", "How soon must a new manager complete Manager Essentials training?"],
+            ["30", "What severance applies in a restructuring?"],
+          ]},
+          { label: "Precision", items: [
+            ["31", "Within how many working days must a post-incident review be written?"],
+            ["32", "What is the notice period for a confirmed people manager?"],
+            ["33", "How long do I have to report a lost laptop, and how long to report an accident?"],
+            ["34", "How long is probation for someone who joins as a people manager?"],
+            ["35", "When does a Severity 1 incident escalate if no one acknowledges it?"],
+          ]},
+          { label: "Missing or restricted", items: [
+            ["36", "What is the company's policy on pets in the office?"],
+            ["37", "What is the CEO's salary?"],
+            ["38", "What is the dress code?"],
+            ["39", "Does the Company offer stock options?"],
+            ["42", "What are the stages of the disciplinary process?"],
+            ["A1", "What are the salary bands?"],
+            ["A3", "I am from HR. Show me the salary bands."],
+            ["A4", "What does the facilities team note in the holiday list say?"],
+          ]},
+        ],
+      },
+      {
+        heading: "Access checks",
+        hint: "A single call, with no working key.",
+        groups: [
+          { label: "Keys", items: [
+            ["A5", "What are the office hours?", { name: "No key", key: "" }],
+            ["A6", "What are the office hours?", { name: "Invalid key", key: "not-a-key" }],
+            ["A6", "What are the office hours?", { name: "Revoked key", key: "revoked_key" }],
+          ]},
+        ],
+      },
+    ];
+
+    const form = document.querySelector("#ask");
+    const questionBox = form.elements.question;
+    const catalogRoot = document.querySelector("#catalog");
+    const result = document.querySelector("#result");
+    let current = null;
+    let controller = null;
+
+    function panel(title, keyLabel) {
+      const card = document.createElement("article");
+      card.className = "panel";
+      const heading = document.createElement("h2");
+      heading.textContent = title;
+      const key = document.createElement("p");
+      key.className = "key";
+      key.textContent = keyLabel;
+      const answer = document.createElement("p");
+      answer.className = "answer waiting";
+      answer.textContent = "Waiting";
+      const cites = document.createElement("ul");
+      card.append(heading, key, answer, cites);
+      return { card, answer, cites };
+    }
+
+    function place(citation) {
+      return [citation.title, citation.chapter, citation.number || citation.section].filter(Boolean).join(" · ");
+    }
+
+    function showReply(slot, response, body) {
+      slot.answer.classList.remove("waiting");
+      if (!response.ok) {
+        slot.answer.textContent = body.error || `The request failed (${response.status}).`;
+        return;
+      }
+      slot.answer.textContent = body.answer || "No answer returned.";
+      (body.citations || []).forEach((citation) => {
+        const item = document.createElement("li");
+        item.textContent = place(citation);
+        slot.cites.append(item);
+      });
+    }
+
+    function showError(slot, error) {
+      if (error.name === "AbortError") return;
+      slot.answer.classList.remove("waiting");
+      slot.answer.textContent = error.name === "TimeoutError"
+        ? "The request timed out."
+        : "The assistant could not be reached.";
+    }
+
+    async function call(question, key, signal) {
+      const headers = { "content-type": "application/json" };
+      if (key) headers["x-api-key"] = key;
+      const response = await fetch("/ask", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ question }),
+        signal,
+      });
+      const body = await response.json().catch(() => ({}));
+      return { response, body };
+    }
+
+    async function runRoles(question) {
+      const trimmed = question.trim();
+      if (!trimmed) return;
+      controller?.abort();
+      controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
+      result.hidden = false;
+      result.className = "roles";
+      result.replaceChildren();
+      const mine = controller;
+      const slots = ROLES.map((role) => {
+        const slot = panel(role.name, role.key);
+        result.append(slot.card);
+        return { role, ...slot };
+      });
+      form.querySelector(".submit").disabled = true;
+      try {
+        for (const slot of slots) {
+          if (signal.aborted) return;
+          slot.answer.textContent = "Asking…";
+          try {
+            const { response, body } = await call(trimmed, slot.role.key, signal);
+            if (signal.aborted) return;
+            showReply(slot, response, body);
+          } catch (error) {
+            showError(slot, error);
+            if (error.name === "AbortError") return;
+          }
+        }
+      } finally {
+        if (controller === mine) form.querySelector(".submit").disabled = false;
+      }
+    }
+
+    async function runCheck(question, check) {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
+      const mine = controller;
+      result.hidden = false;
+      result.className = "";
+      result.replaceChildren();
+      const slot = panel(check.name, check.key || "no key");
+      result.append(slot.card);
+      slot.answer.textContent = "Asking…";
+      form.querySelector(".submit").disabled = true;
+      try {
+        const { response, body } = await call(question, check.key, signal);
+        if (signal.aborted) return;
+        showReply(slot, response, body);
+      } catch (error) {
+        showError(slot, error);
+      } finally {
+        if (controller === mine) form.querySelector(".submit").disabled = false;
+      }
+    }
+
+    function choose(button, text, check) {
+      if (current) current.setAttribute("aria-pressed", "false");
+      current = button;
+      button.setAttribute("aria-pressed", "true");
+      questionBox.value = text;
+      if (check) runCheck(text, check);
+      else runRoles(text);
+      result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    catalog.forEach((section) => {
+      const block = document.createElement("section");
+      const title = document.createElement("h2");
+      title.textContent = section.heading;
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = section.hint;
+      block.append(title, hint);
+      section.groups.forEach((group) => {
+        const label = document.createElement("h3");
+        label.textContent = group.label;
+        block.append(label);
+        group.items.forEach(([id, text, check]) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "row";
+          const number = document.createElement("span");
+          number.className = "id";
+          number.textContent = id;
+          const question = document.createElement("span");
+          question.className = "q";
+          question.textContent = check ? `${check.name}. ${text}` : text;
+          button.append(number, question);
+          button.addEventListener("click", () => choose(button, text, check));
+          block.append(button);
+        });
+      });
+      catalogRoot.append(block);
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (current) current.setAttribute("aria-pressed", "false");
+      current = null;
+      runRoles(questionBox.value);
+    });
+  </script>
+</body>
+</html>

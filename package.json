@@ -1,0 +1,25 @@
+{
+  "name": "secure-knowledge-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Team-scoped knowledge assistant with local retrieval, an MCP server, and a POST /ask API.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "test:ask": "node --test --test-concurrency=1 --test-timeout 180000 test/live/ask.test.js",
+    "eval:retrieval": "node eval/retrieval.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "@langchain/langgraph": "1.7.5",
+    "@langchain/openai": "1.8.5",
+    "@modelcontextprotocol/sdk": "1.24.0",
+    "express": "4.21.2",
+    "pg": "8.16.3",
+    "zod": "3.25.76"
+  }
+}

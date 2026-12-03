@@ -1,0 +1,10 @@
+node_modules
+logs
+.cache
+.env
+.git
+test
+eval
+*.docx
+test_questions_all.md
+SKA.md

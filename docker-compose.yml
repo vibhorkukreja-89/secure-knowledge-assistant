@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: assistant
+      POSTGRES_PASSWORD: assistant
+      POSTGRES_DB: knowledge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U assistant -d knowledge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  assistant:
+    build: .
+    ports:
+      - "3000:3000"
+    extra_hosts:
+      # Lets the container reach a model server running on the Docker host (LM Studio on port 1235).
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://assistant:assistant@postgres:5432/knowledge
+      LOCAL_LLM_URL: http://host.docker.internal:1235/v1
+      LOCAL_MODEL: ${LOCAL_MODEL:-google/gemma-4-12b}
+      AUDIT_LOG: /app/logs/audit.jsonl
+      MODEL_CACHE: /app/.cache/models
+    volumes:
+      - ./logs:/app/logs
+
+volumes:
+  pgdata:
